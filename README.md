@@ -70,6 +70,24 @@ cnlint docx 待检测.docx --spec 格式要求.docx
 
 - Node.js >= 18（本项目零第三方依赖，无需 `npm install`）
 - **无需 API 密钥**：所有核心功能开箱即用（仅可选的 `--semantic` 需要，见下文）
+- Word 检查功能额外需要 Python 3.8+ 与 `python-docx`（见「Word 文档格式检查」章节）
+
+### 30 秒体验
+
+克隆后直接运行内置示例：
+
+```bash
+git clone https://github.com/Pi112138/cnlint.git
+cd cnlint
+
+# 检查一份故意写错的示例文档
+node ./bin/cnlint.js examples/markdown/demo.md
+
+# 预览修复方案
+node ./bin/cnlint.js examples/markdown/demo.md --fix --dry-run
+```
+
+更多示例见 [examples/README.md](examples/README.md)。
 
 ### 使用
 
@@ -438,25 +456,32 @@ cnlint/
 │   │   ├── semantic.js    # 语义审校：组提示词、解析结论、批量处理
 │   │   └── cache.js       # 审校结果缓存，避免重复计费
 │   └── docx/
-│       └── bridge.js      # Word 检查桥接：Python 探测器与调用
+│       └── bridge.js      # Word 检查桥接：Python 探测与调用
 ├── scripts/docx/          # Word 格式检查的 Python 脚本
-│   ├── format_profile.py  # 提取段落实际格式（含样式继承解析）
-│   └── check_docx_format.py  # 比对与出报告
-├── examples/docx/         # Word 检查的示例与样例文档
+│   ├── format_profile.py     # 提取段落实际格式（含样式继承解析）
+│   ├── check_docx_format.py  # 比对与出报告
+│   └── fix_docx_format.py    # 按报告自动修正格式
+├── examples/
+│   ├── README.md          # 示例使用说明
+│   ├── markdown/demo.md   # 可直接运行的 Markdown 示例
+│   └── docx/              # Word 示例文档与规则示例
 ├── test/
 │   ├── linter.test.js     # 规则与检查器测试
 │   ├── fixer.test.js      # 自动修复测试
 │   ├── spelling.test.js   # 错别字词典测试（含全量自洽校验）
 │   ├── markdown.test.js   # Markdown 结构感知测试
 │   ├── llm.test.js        # 语义审校测试（全部使用 mock，不联网）
+│   ├── docx.test.js       # Word 桥接与二进制检测测试
 │   └── report.test.js     # 检查/修复报告展示测试
-└── .cnlintrc.example.json # 配置文件示例
+├── .cnlintrc.example.json # 配置文件示例
+├── CHANGELOG.md           # 版本变更记录
+└── .editorconfig          # 编辑器统一配置
 ```
 
 ## 🧪 开发与测试
 
 ```bash
-# 运行自动化测试（134 个用例，全程不联网）
+# 运行自动化测试（142 个用例，全程不联网）
 npm test
 
 # 自检本项目文档

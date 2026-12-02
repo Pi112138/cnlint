@@ -1,4 +1,4 @@
-﻿# 依赖
+# 依赖
 node_modules/
 package-lock.json
 
@@ -8,6 +8,17 @@ npm-debug.log*
 .tmp/
 tmp/
 tmp-test/
+tmp-spell/
+tmp-md/
+tmp-split/
+tmp-show/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
 
 # 编辑器
 .vscode/
@@ -21,5 +32,10 @@ desktop.ini
 
 # 语义审校缓存
 .cnlint-cache/
+
+# Word 格式检查产物
+*.check.json
+*.bak.docx
+
 # 真实文档演示产物（不提交用户文档）
 real-demo/

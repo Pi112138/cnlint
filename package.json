@@ -29,6 +29,7 @@
     "src",
     "scripts",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     ".cnlintrc.example.json"
   ],
