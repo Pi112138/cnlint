@@ -27,7 +27,7 @@
   "files": [
     "bin",
     "src",
-    "scripts",
+    "scripts/docx/*.py",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",

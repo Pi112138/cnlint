@@ -522,6 +522,11 @@ export async function runDocx(argv, io = {}) {
   cnlint docx <待检测.docx> --spec <格式要求.docx>    用另一份文档作为格式标准
   cnlint docx <待检测.docx> --rules <rules.json>      用 JSON 文件写格式要求
   cnlint docx <文档.docx> --profile                   查看文档当前的格式
+  cnlint docx <论文.docx> --structure                 识别论文、表格与图片结构（JSON）
+  cnlint docx <论文.docx> --page-layout               按 Word 分页检查图片位置和留白
+  cnlint docx <论文.docx> --page-layout --screenshots <目录>  导出不合格页截图
+  cnlint docx <论文.docx> --page-layout --fix --dry-run  试排并预览留白修复
+  cnlint docx <论文.docx> --page-layout --fix [--output <副本.docx>]  保存修订副本
 
 修正格式
   -f, --fix            自动把不符合要求的格式改成正确的（会先备份原文件）
@@ -559,9 +564,17 @@ export async function runDocx(argv, io = {}) {
 
   const doFix = rest.includes('-f') || rest.includes('--fix');
   const dryRun = rest.includes('-n') || rest.includes('--dry-run');
+  const pageLayout = rest.includes('--page-layout');
+
+  if (rest.includes('--structure') && !pageLayout && (doFix || dryRun)) {
+    stderr('结构报告的修正选项需要 --page-layout。\n');
+    return 2;
+  }
 
   // 从传给 Python 的参数中剔除 cnlint 自己的开关
-  rest = rest.filter((a) => !['-f', '--fix', '-n', '--dry-run'].includes(a));
+  if (!pageLayout) {
+    rest = rest.filter((a) => !['-f', '--fix', '-n', '--dry-run'].includes(a));
+  }
 
   // ---- 1) 先检查 ----
   const r = runChecker([target, ...rest], { python: io.python });
@@ -575,7 +588,7 @@ export async function runDocx(argv, io = {}) {
   if (r.stderr) stderr(r.stderr);
 
   // 不做修正时，直接透传检查退出码
-  if (!doFix) {
+  if (pageLayout || !doFix) {
     return r.code;
   }
 

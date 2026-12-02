@@ -270,6 +270,17 @@ def _resolve_line_spacing(paragraph) -> Optional[float]:
     return None
 
 
+def describe_line_spacing(paragraph):
+    for owner in (paragraph, *_style_chain(paragraph)):
+        formatting = owner.paragraph_format
+        spacing = formatting.line_spacing
+        if spacing is not None:
+            rule = formatting.line_spacing_rule
+            return {"line_spacing_rule": rule.name.lower() if rule is not None else None,
+                    "line_spacing_pt": None if isinstance(spacing, float) else spacing.pt}
+    return {"line_spacing_rule": None, "line_spacing_pt": None}
+
+
 def _resolve_space(paragraph, which: str) -> Optional[float]:
     attr = "space_before" if which == "before" else "space_after"
     v = _pt(getattr(paragraph.paragraph_format, attr))
@@ -349,50 +360,50 @@ def _resolve_size_for_paragraph(paragraph) -> Optional[float]:
 def extract_format(docx_path: str, max_text: int = 60) -> list[ParaFormat]:
     """提取文档中全部段落的实际格式。"""
     document = Document(docx_path)
-    result: list[ParaFormat] = []
+    return [
+        describe_paragraph(paragraph, index, max_text)
+        for index, paragraph in enumerate(document.paragraphs, start=1)
+    ]
 
-    for i, paragraph in enumerate(document.paragraphs, start=1):
-        text = (paragraph.text or "").strip()
-        chain = _style_chain(paragraph)
-        runs = paragraph.runs
 
-        if runs:
-            first = runs[0]
-            font_name = _resolve_eastasia_font(first, chain)
-            font_latin = _resolve_latin_font(first, chain)
-            size = _resolve_size(first, chain)
-            bold = _resolve_bold(first, chain)
-            italic = _resolve_italic(first, chain)
-        else:
-            font_name = _resolve_eastasia_font(_FakeRun(paragraph), chain)
-            font_latin = None
-            size = _resolve_size_for_paragraph(paragraph)
-            bold = None
-            italic = None
+def describe_paragraph(paragraph, index: int, max_text: int = 60) -> ParaFormat:
+    text = (paragraph.text or "").strip()
+    chain = _style_chain(paragraph)
+    runs = paragraph.runs
 
-        outline = _outline_level(paragraph)
+    if runs:
+        first = runs[0]
+        font_name = _resolve_eastasia_font(first, chain)
+        font_latin = _resolve_latin_font(first, chain)
+        size = _resolve_size(first, chain)
+        bold = _resolve_bold(first, chain)
+        italic = _resolve_italic(first, chain)
+    else:
+        font_name = _resolve_eastasia_font(_FakeRun(paragraph), chain)
+        font_latin = None
+        size = _resolve_size_for_paragraph(paragraph)
+        bold = None
+        italic = None
 
-        result.append(
-            ParaFormat(
-                index=i,
-                text=text[:max_text],
-                style=paragraph.style.name if paragraph.style else None,
-                outline_level=outline,
-                is_heading=outline is not None and outline < 9 and bool(text),
-                font_name=font_name,
-                font_name_latin=font_latin,
-                font_size=size,
-                bold=bold,
-                italic=italic,
-                alignment=_resolve_alignment(paragraph),
-                line_spacing=_resolve_line_spacing(paragraph),
-                space_before=_resolve_space(paragraph, "before"),
-                space_after=_resolve_space(paragraph, "after"),
-                first_line_indent=_first_line_indent_chars(paragraph),
-            )
-        )
+    outline = _outline_level(paragraph)
 
-    return result
+    return ParaFormat(
+        index=index,
+        text=text[:max_text],
+        style=paragraph.style.name if paragraph.style else None,
+        outline_level=outline,
+        is_heading=outline is not None and outline < 9 and bool(text),
+        font_name=font_name,
+        font_name_latin=font_latin,
+        font_size=size,
+        bold=bold,
+        italic=italic,
+        alignment=_resolve_alignment(paragraph),
+        line_spacing=_resolve_line_spacing(paragraph),
+        space_before=_resolve_space(paragraph, "before"),
+        space_after=_resolve_space(paragraph, "after"),
+        first_line_indent=_first_line_indent_chars(paragraph),
+    )
 
 
 class _FakeRun:

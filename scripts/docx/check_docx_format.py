@@ -331,6 +331,60 @@ def main(argv: list[str]) -> int:
     target = argv[1]
     args = argv[2:]
 
+    if "--structure" in args or "--page-layout" in args:
+        import argparse
+        from thesis_structure import inspect_thesis
+
+        parser = argparse.ArgumentParser(prog="cnlint docx <文档.docx>")
+        parser.add_argument("--structure", action="store_true")
+        parser.add_argument("--page-layout", action="store_true")
+        parser.add_argument("--blank-threshold", type=float)
+        parser.add_argument("--repair-layout", metavar="OUTPUT.docx")
+        parser.add_argument("-f", "--fix", action="store_true")
+        parser.add_argument("-n", "--dry-run", action="store_true")
+        parser.add_argument("--output", metavar="OUTPUT.docx")
+        parser.add_argument("--screenshots", metavar="DIRECTORY")
+        options = parser.parse_args(args)
+        if (options.repair_layout or options.fix) and not options.page_layout:
+            parser.error("页面修复需要 --page-layout")
+        if options.blank_threshold is not None and (
+            not options.page_layout or not 0 < options.blank_threshold <= 1
+        ):
+            parser.error("--blank-threshold 需要 --page-layout，取值范围为 (0, 1]")
+        if options.repair_layout and (options.fix or options.dry_run or options.output):
+            parser.error("--repair-layout 不能与 --fix、--dry-run 或 --output 一起使用")
+        if options.dry_run and not options.fix:
+            parser.error("--dry-run 需要 --fix")
+        if options.output and (not options.fix or options.dry_run):
+            parser.error("--output 需要 --fix，且不能与 --dry-run 一起使用")
+        if options.screenshots and (not options.page_layout or options.fix or options.repair_layout):
+            parser.error("--screenshots 需要 --page-layout，请在独立检查时使用")
+        try:
+            report = inspect_thesis(target)
+            if options.repair_layout or options.fix:
+                from page_repair import repair_pages
+
+                source = Path(target)
+                output = options.repair_layout or options.output or source.with_name(f"{source.stem}.layout-fixed.docx")
+                layout, repair = repair_pages(
+                    target, None if options.dry_run else output, options.blank_threshold or 0.25)
+                if repair["output"]:
+                    report = inspect_thesis(repair["output"])
+                report["page_layout"] = layout
+                report["page_layout_repair"] = repair
+            elif options.page_layout:
+                from page_layout import inspect_pages
+
+                report["page_layout"] = inspect_pages(target, options.blank_threshold or 0.25, options.screenshots)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        except (OSError, ValueError) as error:
+            print(f"无法读取论文：{error}", file=sys.stderr)
+            return 2
+        remaining = report.get("page_layout", {}).get("noncompliant_pages")
+        if options.dry_run:
+            remaining = report["page_layout_repair"]["previous_noncompliant_pages"]
+        return int(bool(remaining))
+
     if "--profile" in args:
         paras = extract_format(target)
         print(json.dumps(summarize(paras), ensure_ascii=False, indent=2))
