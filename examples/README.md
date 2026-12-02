@@ -1,33 +1,4 @@
-# 示例
-
-本目录包含可以直接运行的演示材料。
-
-## Markdown 示例
-
-`markdown/demo.md` 是一份**故意写错**的文档，涵盖 cnlint 能发现的全部问题类型。
-
-```bash
-# 1. 查看会检出哪些问题（不修改文件）
-node ./bin/cnlint.js examples/markdown/demo.md
-
-# 2. 预览修复方案（不写入）
-node ./bin/cnlint.js examples/markdown/demo.md --fix --dry-run
-
-# 3. 实际修复
-node ./bin/cnlint.js examples/markdown/demo.md --fix
-```
-
-预期结果：
-
-- 检出 12 个问题：中英文缺空格、重复标点、半角引号、错别字、英文全角标点
-- 其中 7 处可自动修复，其余 5 处（错别字、英文全角标点）需人工确认
-- 代码块与行内代码内的文字**完全不受影响**
-
-恢复示例到初始状态：
-
-```bash
-git checkout examples/markdown/demo.md
-```
+# 毕业论文格式检测示例
 
 ## Word 示例
 
@@ -76,22 +47,3 @@ JSON 中的 `headings` 键表示标题级别：`0` 为一级标题，`1` 为二�
 ```bash
 python examples/docx/make_samples.py
 ```
-
-## 配置示例
-
-仓库根目录的 `.cnlintrc.example.json` 展示了配置文件的写法：
-
-```json
-{
-  "rules": {
-    "space-between-cn-en": "error",
-    "no-duplicate-punctuation": "warn",
-    "quotes": "error",
-    "fullwidth-punct-in-latin": "warn",
-    "spelling": "warn"
-  },
-  "ignore": ["node_modules/**", "CHANGELOG.md"]
-}
-```
-
-复制为 `.cnlintrc.json` 即可生效。规则级别可选 `error`、`warn`、`off`。

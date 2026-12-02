@@ -30,12 +30,10 @@ venv/
 Thumbs.db
 desktop.ini
 
-# 语义审校缓存
-.cnlint-cache/
-
 # Word 格式检查产物
 *.check.json
 *.bak.docx
+*.layout-fixed.docx
 
 # 真实文档演示产物（不提交用户文档）
 real-demo/

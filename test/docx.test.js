@@ -1,6 +1,5 @@
 ﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBinaryType } from '../src/linter.js';
 import {
   findPythons,
   hasPythonDocx,
@@ -15,40 +14,6 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-
-// ---------- 二进制检测 ----------
-
-test('检测 ZIP 容器（.docx/.xlsx/.pptx）', () => {
-  const buf = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00]);
-  const msg = detectBinaryType(buf);
-  assert.ok(msg);
-  assert.ok(msg.includes('cnlint docx'));
-});
-
-test('检测 PDF', () => {
-  const buf = Buffer.from('%PDF-1.7\n...', 'latin1');
-  assert.ok(detectBinaryType(buf).includes('PDF'));
-});
-
-test('检测旧版 Office（OLE 复合文档）', () => {
-  const buf = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1]);
-  assert.ok(detectBinaryType(buf).includes('旧版'));
-});
-
-test('含 NUL 字节视为二进制', () => {
-  const buf = Buffer.concat([Buffer.from('abc'), Buffer.from([0]), Buffer.from('def')]);
-  assert.ok(detectBinaryType(buf));
-});
-
-test('纯文本不被误判为二进制', () => {
-  assert.equal(detectBinaryType(Buffer.from('# 标题\n\n正常内容。', 'utf8')), null);
-  assert.equal(detectBinaryType(Buffer.from('使用 cnlint 工具', 'utf8')), null);
-});
-
-test('UTF-8 中文结尾不被误判', () => {
-  // 中文的 UTF-8 字节含高位，但不应有 NUL
-  assert.equal(detectBinaryType(Buffer.from('中文文档内容测试', 'utf8')), null);
-});
 
 // ---------- Python 探测 ----------
 

@@ -1,17 +1,14 @@
 {
   "name": "@pi112138/cnlint",
   "version": "0.1.0",
-  "description": "中文文档轻量排版 & 拼写检查 Lint 工具，支持一键自动修复",
+  "description": "毕业论文 Word 格式检测与修订工具，支持章节分析、模板校验和图片页留白修复",
   "keywords": [
-    "lint",
-    "linter",
-    "chinese",
-    "markdown",
-    "typography",
-    "cjk",
-    "proofreading",
-    "中文排版",
-    "文档检查",
+    "docx",
+    "word",
+    "thesis",
+    "毕业论文",
+    "论文格式",
+    "格式检测",
     "自动修复"
   ],
   "license": "MIT",
@@ -20,18 +17,13 @@
   "bin": {
     "cnlint": "./bin/cnlint.js"
   },
-  "main": "./src/index.js",
-  "exports": {
-    ".": "./src/index.js"
-  },
   "files": [
     "bin",
     "src",
     "scripts/docx/*.py",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE",
-    ".cnlintrc.example.json"
+    "LICENSE"
   ],
   "engines": {
     "node": ">=18"
@@ -39,8 +31,7 @@
   "packageManager": "npm@10",
   "scripts": {
     "test": "node --test",
-    "lint:self": "node ./bin/cnlint.js README.md",
-    "check": "npm test && npm run lint:self",
+    "check": "node --check bin/cnlint.js && npm test",
     "prepublishOnly": "npm run check",
     "pack": "npm pack --dry-run"
   },

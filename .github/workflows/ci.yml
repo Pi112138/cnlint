@@ -33,9 +33,6 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Self-check documentation
-        run: node ./bin/cnlint.js README.md
-
       - name: Verify CLI entry works
         run: |
           node ./bin/cnlint.js --version
