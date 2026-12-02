@@ -11,6 +11,23 @@ permissions:
   id-token: write
 
 jobs:
+  # 创建 GitHub Release —— 不依赖 npm，始终执行
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          prerelease: false
+
+  # 发布到 npm —— 需要配置 NPM_TOKEN 才会执行
   publish:
     name: Publish to npm
     runs-on: ubuntu-latest
@@ -27,14 +44,18 @@ jobs:
       - name: Run tests before publishing
         run: npm test
 
+      - name: Check npm token
+        id: check
+        run: |
+          if [ -z "${{ secrets.NPM_TOKEN }}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::未配置 NPM_TOKEN，跳过 npm 发布。配置方式见 README。"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish package
+        if: steps.check.outputs.configured == 'true'
         run: npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
-        with:
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
