@@ -21,6 +21,8 @@
     "bin",
     "src",
     "scripts/docx/*.py",
+    "web",
+    "examples/docx/毕业论文综合回归/01-综合混合错误原稿.docx",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -31,6 +33,7 @@
   "packageManager": "npm@10",
   "scripts": {
     "test": "node --test",
+    "web": "node web/server.js",
     "check": "node --check bin/cnlint.js && npm test",
     "prepublishOnly": "npm run check",
     "pack": "npm pack --dry-run"

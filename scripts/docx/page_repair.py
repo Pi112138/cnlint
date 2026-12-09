@@ -8,7 +8,7 @@ from page_layout import _open_word, _report
 from thesis_structure import CAPTION
 
 
-def repair_pages(source, output, threshold):
+def repair_pages(source, output, threshold, *, school_limit=None, allow_resize=False):
     output = Path(output).resolve() if output is not None else None
     if output is not None and (output.suffix.lower() != ".docx" or output.exists()):
         raise ValueError("Choose a new .docx output file")
@@ -17,19 +17,19 @@ def repair_pages(source, output, threshold):
         candidate = Path(directory) / "repaired.docx"
         repairs = []
         with _open_word(source) as (document, fitz):
-            baseline = _report(document, pdf, threshold, fitz)
+            baseline = _report(document, pdf, threshold, fitz, school_limit=school_limit)
             current = baseline
-            for page in baseline["noncompliant_pages"]:
-                if page not in current["noncompliant_pages"]:
+            for page in baseline["action_pages"]:
+                if page not in current["action_pages"]:
                     continue
-                current, change = _repair_page(document, pdf, fitz, current, page)
+                current, change = _repair_page(document, pdf, fitz, current, page, allow_resize)
                 if change:
                     repairs.append(change)
             if repairs:
                 for toc in document.TablesOfContents:
                     toc.UpdatePageNumbers()
-                final = _report(document, pdf, threshold, fitz)
-                if not set(final["noncompliant_pages"]) <= set(current["noncompliant_pages"]):
+                final = _report(document, pdf, threshold, fitz, school_limit=school_limit)
+                if not set(final["action_pages"]) <= set(current["action_pages"]):
                     raise ValueError("Updating the table of contents introduced new layout warnings")
                 current = final
                 if output is not None:
@@ -39,15 +39,17 @@ def repair_pages(source, output, threshold):
                 shutil.copyfileobj(source_file, target_file)
     return current, {"output": str(output) if repairs and output is not None else None,
                      "preview": output is None, "changes": repairs,
-                     "previous_noncompliant_pages": baseline["noncompliant_pages"]}
+                     "previous_noncompliant_pages": baseline["noncompliant_pages"],
+                     "previous_action_pages": baseline["action_pages"]}
 
 
-def _repair_page(document, pdf, fitz, report, page):
+def _repair_page(document, pdf, fitz, report, page, allow_resize):
     if page >= len(report["pages"]):
         return report, None
     layout = report["pages"][page - 1]
     if not any(abs(band["bottom_pt"] - layout["body_bottom_pt"]) < 0.1
-               for band in layout["large_blank_bands"]):
+               and band["status"] in ("review", "noncompliant") and band["context"] != "section_start"
+               for band in layout["image_blank_advisories"]):
         return report, None
     start = document.GoTo(1, 1, page).Start
     following = document.GoTo(1, 1, page + 1).Start
@@ -56,12 +58,15 @@ def _repair_page(document, pdf, fitz, report, page):
         return report, None
 
     for change, apply, undo, pairs in _candidates(document, start, following, next_paragraph):
+        if not allow_resize and change["action"] == "scale_inline_figures":
+            continue
         accepted = False
         try:
             apply()
-            candidate = _report(document, pdf, report["blank_threshold"], fitz)
-            remaining = set(candidate["noncompliant_pages"])
-            accepted = (page not in remaining and remaining <= set(report["noncompliant_pages"])
+            candidate = _report(document, pdf, report["blank_threshold"], fitz,
+                                school_limit=report["school_limit"])
+            remaining = set(candidate["action_pages"])
+            accepted = (page not in remaining and remaining <= set(report["action_pages"])
                         and len(candidate["pages"]) <= len(report["pages"])
                         and _page_at(document, following) == page
                         and all(_page_at(document, picture) == _page_at(document, caption)

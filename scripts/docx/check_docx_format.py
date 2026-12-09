@@ -331,6 +331,32 @@ def main(argv: list[str]) -> int:
     target = argv[1]
     args = argv[2:]
 
+    if "--extract-requirements" in args or "--requirements" in args:
+        import argparse
+        from docx.opc.exceptions import PackageNotFoundError
+        from requirements import check_requirements, extract_requirements
+
+        parser = argparse.ArgumentParser(prog="cnlint docx <文档.docx>")
+        mode = parser.add_mutually_exclusive_group(required=True)
+        mode.add_argument("--extract-requirements", action="store_true")
+        mode.add_argument("--requirements", type=Path, metavar="模板.docx或规则.json")
+        options = parser.parse_args(args)
+        try:
+            if options.extract_requirements:
+                result = extract_requirements(Path(target))
+            else:
+                source = options.requirements
+                if source.suffix.lower() == ".json":
+                    requirements = json.loads(source.read_text(encoding="utf-8-sig"))
+                else:
+                    requirements = extract_requirements(source)
+                result = check_requirements(Path(target), requirements)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        except (OSError, ValueError, KeyError, PackageNotFoundError) as error:
+            print(f"无法处理校规：{error}", file=sys.stderr)
+            return 2
+        return int(any(item["status"] == "mismatch" for item in result.get("findings", [])))
+
     if "--structure" in args or "--page-layout" in args:
         import argparse
         from thesis_structure import inspect_thesis
@@ -339,6 +365,8 @@ def main(argv: list[str]) -> int:
         parser.add_argument("--structure", action="store_true")
         parser.add_argument("--page-layout", action="store_true")
         parser.add_argument("--blank-threshold", type=float)
+        parser.add_argument("--max-image-blank", type=float)
+        parser.add_argument("--allow-image-resize", action="store_true")
         parser.add_argument("--repair-layout", metavar="OUTPUT.docx")
         parser.add_argument("-f", "--fix", action="store_true")
         parser.add_argument("-n", "--dry-run", action="store_true")
@@ -351,6 +379,12 @@ def main(argv: list[str]) -> int:
             not options.page_layout or not 0 < options.blank_threshold <= 1
         ):
             parser.error("--blank-threshold 需要 --page-layout，取值范围为 (0, 1]")
+        if options.max_image_blank is not None and (
+            not options.page_layout or not 0 < options.max_image_blank <= 1
+        ):
+            parser.error("--max-image-blank 需要 --page-layout，取值范围为 (0, 1]")
+        if options.allow_image_resize and not (options.fix or options.repair_layout):
+            parser.error("--allow-image-resize 需要分页修订模式")
         if options.repair_layout and (options.fix or options.dry_run or options.output):
             parser.error("--repair-layout 不能与 --fix、--dry-run 或 --output 一起使用")
         if options.dry_run and not options.fix:
@@ -367,7 +401,8 @@ def main(argv: list[str]) -> int:
                 source = Path(target)
                 output = options.repair_layout or options.output or source.with_name(f"{source.stem}.layout-fixed.docx")
                 layout, repair = repair_pages(
-                    target, None if options.dry_run else output, options.blank_threshold or 0.25)
+                    target, None if options.dry_run else output, options.blank_threshold or 0.25,
+                    school_limit=options.max_image_blank, allow_resize=options.allow_image_resize)
                 if repair["output"]:
                     report = inspect_thesis(repair["output"])
                 report["page_layout"] = layout
@@ -375,14 +410,15 @@ def main(argv: list[str]) -> int:
             elif options.page_layout:
                 from page_layout import inspect_pages
 
-                report["page_layout"] = inspect_pages(target, options.blank_threshold or 0.25, options.screenshots)
+                report["page_layout"] = inspect_pages(target, options.blank_threshold or 0.25, options.screenshots,
+                                                       school_limit=options.max_image_blank)
             print(json.dumps(report, ensure_ascii=False, indent=2))
         except (OSError, ValueError) as error:
             print(f"无法读取论文：{error}", file=sys.stderr)
             return 2
-        remaining = report.get("page_layout", {}).get("noncompliant_pages")
+        remaining = report.get("page_layout", {}).get("action_pages")
         if options.dry_run:
-            remaining = report["page_layout_repair"]["previous_noncompliant_pages"]
+            remaining = report["page_layout_repair"]["previous_action_pages"]
         return int(bool(remaining))
 
     if "--profile" in args:

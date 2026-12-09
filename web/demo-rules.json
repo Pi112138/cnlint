@@ -1,0 +1,160 @@
+{
+  "schema": "cnlint/requirements-v1",
+  "template": "演示规则（自定义测试标准）",
+  "rules": {
+    "abstract_heading": [
+      {
+        "fields": {
+          "font_name": "黑体",
+          "font_size": 15,
+          "alignment": "center",
+          "space_before": 6
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "中文摘要标题采用黑体 15 磅，居中排，段前 6 磅。"
+        }
+      }
+    ],
+    "abstract_body": [
+      {
+        "fields": {
+          "font_size": 12,
+          "alignment": "justify",
+          "line_spacing": {
+            "mode": "exact",
+            "value": 20
+          }
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "摘要正文采用 12 磅，两端对齐，固定行距 20 磅。"
+        }
+      }
+    ],
+    "abstract_en_heading": [
+      {
+        "fields": {
+          "font_name_latin": "Times New Roman",
+          "font_size": 15,
+          "alignment": "center"
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "英文摘要标题采用 Times New Roman 15 磅，居中排。"
+        }
+      }
+    ],
+    "toc_heading": [
+      {
+        "fields": {
+          "font_size": 15,
+          "alignment": "center"
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "目录标题采用 15 磅，居中排。"
+        }
+      }
+    ],
+    "heading_1": [
+      {
+        "fields": {
+          "font_name": "黑体",
+          "font_size": 16,
+          "alignment": "center",
+          "space_before": 10,
+          "space_after": 6
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "一级标题采用黑体 16 磅，居中排，段前 10 磅、段后 6 磅。"
+        }
+      }
+    ],
+    "heading_2": [
+      {
+        "fields": {
+          "font_size": 14,
+          "space_after": 6
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "二级标题采用 14 磅，段后 6 磅。"
+        }
+      }
+    ],
+    "heading_3": [
+      {
+        "fields": {
+          "font_size": 12,
+          "alignment": "left"
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "三级标题采用 12 磅，左对齐。"
+        }
+      }
+    ],
+    "body": [
+      {
+        "fields": {
+          "font_name": "宋体",
+          "font_size": 12,
+          "alignment": "justify",
+          "line_spacing": {
+            "mode": "exact",
+            "value": 20
+          }
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "正文采用宋体 12 磅，两端对齐，固定行距 20 磅。"
+        }
+      }
+    ],
+    "figure_caption": [
+      {
+        "fields": {
+          "font_size": 11,
+          "alignment": "center"
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "图题采用 11 磅，居中排。"
+        }
+      }
+    ],
+    "table_caption": [
+      {
+        "fields": {
+          "font_size": 11,
+          "alignment": "center"
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "表题采用 11 磅，居中排。"
+        }
+      }
+    ],
+    "table_cell": [
+      {
+        "fields": {
+          "font_size": 11,
+          "alignment": "center",
+          "space_after": 3
+        },
+        "source": {
+          "kind": "paragraph",
+          "text": "表格单元格采用 11 磅，居中排，段后 3 磅。"
+        }
+      }
+    ]
+  },
+  "manual_review": [
+    {
+      "kind": "paragraph",
+      "text": "目录页码与章节的对应关系需结合实际分页人工复核。"
+    }
+  ]
+}

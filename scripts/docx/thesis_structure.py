@@ -29,7 +29,15 @@ TOC_FIELD = re.compile(r"^\s*TOC(?:\s|$)", re.I)
 CHINESE_NUMBER = r"[一二三四五六七八九十百]+"
 NUMBERED_HEADING = re.compile(rf"^(?:{CHINESE_NUMBER}[、.]\s*|\d{{1,2}}[、.](?!\d)\s*|\d{{1,2}}\s+)")
 SUBHEADING = re.compile(rf"^\((?:{CHINESE_NUMBER}|\d+)\)\s*")
-MANUAL_TOC_ENTRY = re.compile(r"(?:\t|[.·…]{2,}\s*)\d+\s*$")
+MANUAL_TOC_ENTRY = re.compile(r"(?:\t|[.·…]{2,}\s*)(?:\d+|[ivxlcdm]+)\s*$", re.I)
+DOTTED_HEADING = re.compile(r"^\d+(?:\.\d+){1,8}(?=\s|□|[^\d.])")
+
+
+def section_kind(text):
+    key = re.sub(r"[\s□]", "", text).casefold().rstrip(":")
+    if re.fullmatch(r"(?:附录|appendix)[a-z0-9一二三四五六七八九十]*", key):
+        return "appendix"
+    return SECTION_TITLES.get(key)
 
 
 def _is_toc_paragraph(paragraph):
@@ -38,8 +46,9 @@ def _is_toc_paragraph(paragraph):
     return style is not None and bool(re.fullmatch(r"(?:TOC|目录)\s*\d+", style.get(qn("w:val"), ""), re.I))
 
 
-def inspect_thesis(path):
-    document = Document(path)
+def inspect_thesis(path, *, document=None):
+    if document is None:
+        document = Document(path)
     body = document.element.body
     sections, headings, tables, images, captions = [], [], [], [], []
     format_groups = {"before_sections": {}}
@@ -60,12 +69,10 @@ def inspect_thesis(path):
         role = "table_cell" if in_table else "paragraph"
         if not in_table:
             heading = NUMBERED_HEADING.sub("", normalized)
-            key = re.sub(r"\s+", "", heading).casefold().rstrip(":")
-            kind = SECTION_TITLES.get(key)
-            if re.fullmatch(r"(?:附录|appendix)[a-z0-9一二三四五六七八九十]*", key):
-                kind = "appendix"
+            kind = section_kind(heading)
             instructions = node.xpath("./w:r/w:instrText/text() | ./w:fldSimple/@w:instr")
             toc_entry = (_is_toc_paragraph(node) or MANUAL_TOC_ENTRY.search(normalized)
+                         or (current == "toc" and re.search(r"\tn\s*$", normalized, re.I))
                          or node.xpath("./w:hyperlink[starts-with(@w:anchor, '_Toc')]"))
             level = None
             if TOC_FIELD.match("".join(instructions)):
@@ -77,7 +84,10 @@ def inspect_thesis(path):
                 if outline is not None and 0 <= outline <= 8:
                     level = outline + 1
                 elif len(normalized) <= 100 and not re.search(r"[。！？；]", normalized):
-                    if CHAPTER.match(normalized) or (NUMBERED_HEADING.match(normalized) and heading):
+                    numbered = DOTTED_HEADING.match(normalized)
+                    if numbered:
+                        level = numbered[0].count(".") + 1
+                    elif CHAPTER.match(normalized) or (NUMBERED_HEADING.match(normalized) and heading):
                         level = 1
                     elif SUBHEADING.match(normalized):
                         level = 2

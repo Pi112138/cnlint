@@ -4,6 +4,8 @@ from pathlib import Path
 import tempfile
 from contextlib import contextmanager
 
+from blank_policy import DEFAULT_NOTICE_RATIO, DEFAULT_REVIEW_RATIO, summarize_image_gaps
+
 
 def _blank_bands(rectangles, top, bottom):
     cursor = top
@@ -17,9 +19,10 @@ def _blank_bands(rectangles, top, bottom):
         yield cursor, bottom
 
 
-def inspect_pages(path, threshold, screenshots=None):
+def inspect_pages(path, threshold=DEFAULT_REVIEW_RATIO, screenshots=None, *, school_limit=None):
     with _open_word(path) as (document, fitz), tempfile.TemporaryDirectory(prefix="cnlint-pages-") as directory:
-        return _report(document, Path(directory) / "render.pdf", threshold, fitz, screenshots)
+        return _report(document, Path(directory) / "render.pdf", threshold, fitz, screenshots,
+                       school_limit=school_limit)
 
 
 @contextmanager
@@ -38,29 +41,39 @@ def _open_word(path):
         raise ValueError(f"Microsoft Word could not process the document: {error}") from error
 
 
-def _report(document, pdf, threshold, fitz, screenshots=None):
+def _report(document, pdf, threshold, fitz, screenshots=None, *, school_limit=None):
     bounds = _export(document, pdf)
     with fitz.open(pdf) as rendered:
         if len(bounds) != len(rendered):
             raise ValueError("Word and the exported PDF disagree on page count")
-        pages = [_inspect_page(page, margin, threshold, fitz) for page, margin in zip(rendered, bounds)]
-        for details in pages[:-1]:
-            if any(abs(band["bottom_pt"] - details["body_bottom_pt"]) < 0.1
-                   for band in details["large_blank_bands"]):
-                details["next_page_start"] = _describe_page_start(document, details["page"] + 1)
+        pages, whitespace = describe_image_whitespace(document, rendered, bounds, threshold, school_limit)
         if screenshots is not None:
-            _save_screenshots(rendered, pages, Path(screenshots).resolve(), fitz)
-    return {"renderer": "Microsoft Word", "blank_threshold": threshold, "unit": "pt", "pages": pages,
-            "noncompliant_pages": [page["page"] for page in pages if page["noncompliant"]]}
+            _save_screenshots(rendered, pages, Path(screenshots).resolve(), fitz, whitespace["action_pages"])
+    return {"renderer": "Microsoft Word", "blank_threshold": threshold, "school_limit": school_limit,
+            "unit": "pt", "pages": pages, **whitespace}
+
+
+def describe_image_whitespace(document, pdf, bounds, threshold=DEFAULT_REVIEW_RATIO, school_limit=None):
+    import pymupdf
+
+    floor = min(DEFAULT_NOTICE_RATIO, threshold, school_limit if school_limit is not None else 1)
+    pages = [_inspect_page(page, margin, floor, pymupdf) for page, margin in zip(pdf, bounds)]
+    for details in pages[:-1]:
+        if any(abs(band["bottom_pt"] - details["body_bottom_pt"]) < 0.1
+               for band in details["large_blank_bands"]):
+            details["next_page_start"] = _describe_page_start(document, details["page"] + 1)
+    return pages, summarize_image_gaps(pages, threshold, school_limit)
 
 
 def _describe_page_start(document, page):
     start = document.GoTo(1, 1, page)
+    current = document.GoTo(1, 1, page - 1)
     paragraph = document.Range(start.Start, start.Start).Paragraphs.Item(1)
     content = paragraph.Range
     formatting = paragraph.Format
     return {
         "page": page,
+        "starts_new_section": start.Sections.Item(1).Index != current.Sections.Item(1).Index,
         "starts_mid_paragraph": content.Start < start.Start,
         "starts_in_table": bool(content.Tables.Count),
         "inline_picture_count": content.InlineShapes.Count,
@@ -72,8 +85,8 @@ def _describe_page_start(document, page):
     }
 
 
-def _save_screenshots(rendered, pages, destination, fitz):
-    flagged = [details for details in pages if details["noncompliant"]]
+def _save_screenshots(rendered, pages, destination, fitz, action_pages):
+    flagged = [details for details in pages if details["page"] in action_pages]
     if not flagged:
         return
     destination.mkdir(parents=True, exist_ok=True)
@@ -82,7 +95,9 @@ def _save_screenshots(rendered, pages, destination, fitz):
         raise ValueError("Choose a screenshot directory without existing page images")
     for details, path in zip(flagged, paths):
         page = rendered[details["page"] - 1]
-        for band in details["large_blank_bands"]:
+        for band in details["image_blank_advisories"]:
+            if band["status"] not in ("review", "noncompliant"):
+                continue
             box = fitz.Rect(18, band["top_pt"], page.rect.width - 18, band["bottom_pt"])
             page.draw_rect(box, color=(0.75, 0.16, 0.16), fill=(1, 0.83, 0.83), fill_opacity=0.35,
                            width=1.5, dashes="[5 3]")
@@ -142,10 +157,10 @@ def _inspect_page(page, margin, threshold, fitz):
 
     bands = []
     if pictures:
-        # Check page-wide gaps immediately above or below a picture or its nearby caption.
+        # The lower edge of a figure can be followed by its nearby caption.
         for start, end in _blank_bands(occupied, top, bottom):
             adjacent = [index for index, box in enumerate(pictures, 1)
-                        if 0 <= start - box.y1 <= 36 or 0 <= box.y0 - end <= 36]
+                        if 0 <= start - box.y1 <= 36]
             ratio = (end - start) / height
             if adjacent and ratio >= threshold:
                 bands.append({"top_pt": round(start, 2), "bottom_pt": round(end, 2),
@@ -154,4 +169,4 @@ def _inspect_page(page, margin, threshold, fitz):
             "pictures": [{"index_on_page": index,
                           "bbox_pt": [round(value, 2) for value in box]}
                          for index, box in enumerate(pictures, 1)],
-            "large_blank_bands": bands, "noncompliant": bool(bands)}
+            "large_blank_bands": bands}

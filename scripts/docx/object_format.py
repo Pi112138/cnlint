@@ -42,6 +42,9 @@ def describe_table(node, parent):
             if node.xpath("./w:tblPr/w:tblLayout") else "autofit",
             "column_widths_cm": [round(column.width.cm, 3) if column.width is not None else None
                                  for column in table.columns],
+            "repeat_header": bool(node.xpath("./w:tr[1]/w:trPr/w:tblHeader[not(@w:val='0' or @w:val='false' or @w:val='off')]")),
+            "allow_row_split": [not bool(row.xpath("./w:trPr/w:cantSplit[not(@w:val='0' or @w:val='false' or @w:val='off')]"))
+                                for row in node.xpath("./w:tr")],
             "borders": borders, "row_border_exceptions": row_exceptions,
             "cell_border_overrides": cell_overrides}
 

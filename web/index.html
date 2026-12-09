@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="cnlint 本地论文格式检查与修订工作台">
+  <title>cnlint · 论文格式工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="cnlint 首页">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <strong>cnlint<span>.</span></strong>
+    </a>
+    <span class="top-divider"></span>
+    <span class="top-title">论文格式工作台</span>
+    <span class="local"><i></i>本机运行</span>
+  </header>
+
+  <div class="workspace">
+    <aside class="setup">
+      <h1>格式检查</h1>
+      <p class="setup-description">导入论文与校规，定位不符合的段落。</p>
+      <form id="check-form">
+        <label class="upload" id="paper-zone" for="paper">
+          <span class="upload-title"><span class="file-icon" aria-hidden="true">▤</span> 论文文档</span>
+          <span id="paper-name" class="upload-name">选择 .docx 文件</span>
+          <input id="paper" type="file" accept=".docx">
+        </label>
+        <label class="upload" id="policy-zone" for="policy">
+          <span class="upload-title"><span class="file-icon" aria-hidden="true">☷</span> 校规文件</span>
+          <span id="policy-name" class="upload-name">选择模板或规则 JSON</span>
+          <input id="policy" type="file" accept=".docx,.json">
+        </label>
+        <details class="whitespace-options">
+          <summary>图片留白设置</summary>
+          <label>复核阈值 % <input id="blank-review" type="number" value="25" min="1" max="100" step="any"></label>
+          <label>校规明确上限 % <input id="school-blank-limit" type="number" min="1" max="100" step="any" placeholder="选填"></label>
+        </details>
+        <button class="primary check-button" type="submit" id="run-check">开始检查 <span aria-hidden="true">→</span></button>
+      </form>
+      <button class="demo-button" id="load-demo" type="button"><span aria-hidden="true">▷</span> 查看演示样例</button>
+      <p id="app-error" class="app-error" role="alert" hidden></p>
+      <div class="setup-footer"><span aria-hidden="true">◈</span><span>文件在本机处理<br>修订时生成 Word 副本</span></div>
+    </aside>
+
+    <main class="main">
+      <section class="overview" aria-labelledby="document-name">
+        <div class="document-id">
+          <div class="context" id="context">检查结果</div>
+          <h2 id="document-name">正在载入演示样例</h2>
+          <p id="policy-caption">论文规范与段落位置</p>
+        </div>
+        <div class="summary" aria-label="结果统计">
+          <div class="stat"><strong id="count-mismatch">—</strong><span>格式差异</span></div>
+          <div class="stat"><strong id="count-review">—</strong><span>待复核</span></div>
+          <button class="subtle export" id="export-report" disabled>导出报告 <span aria-hidden="true">↓</span></button>
+        </div>
+      </section>
+
+      <section id="breakdown" class="breakdown" aria-labelledby="breakdown-heading" hidden>
+        <div class="breakdown-heading">
+          <h2 id="breakdown-heading">检测汇总</h2>
+          <p id="breakdown-note"></p>
+        </div>
+        <div id="breakdown-items" class="breakdown-items" aria-label="按问题类型查看"></div>
+      </section>
+
+      <div class="panes">
+        <section class="issues" aria-labelledby="issues-heading">
+          <div class="pane-heading">
+            <h2 id="issues-heading">问题清单</h2>
+            <button class="subtle repair-toggle" id="repair-choice" type="button" disabled>选择修订</button>
+          </div>
+          <div class="filters" id="filters" aria-label="问题类型">
+            <button type="button" data-filter="all" class="active" aria-pressed="true">全部</button>
+            <button type="button" data-filter="mismatch" aria-pressed="false">格式差异</button>
+            <button type="button" data-filter="review" aria-pressed="false">待复核</button>
+            <button type="button" data-filter="layout" aria-pressed="false" hidden>图片留白</button>
+          </div>
+          <div id="selection-tools" class="selection-tools" hidden>
+            <label><input id="select-all" type="checkbox"> 选择可修订项</label>
+            <label id="fields-option" hidden><input id="refresh-fields" type="checkbox"> 更新 Word 目录和交叉引用</label>
+            <button id="apply-repair" class="primary" type="button" disabled>试改 0 项</button>
+          </div>
+          <div class="issue-list" id="issue-list" aria-label="检查项" aria-busy="true">
+            <p class="empty-state">正在检查演示文档…</p>
+          </div>
+        </section>
+
+        <section class="preview" aria-labelledby="preview-heading">
+          <div class="pane-heading">
+            <h2 id="preview-heading">文档预览</h2>
+            <div class="preview-controls" id="version-controls" hidden>
+              <button class="subtle active" data-version="before" type="button">原稿</button>
+              <button class="subtle" data-version="after" type="button">修订后</button>
+              <a class="subtle" id="download-revision">下载修订稿 ↓</a>
+            </div>
+            <div class="preview-controls" id="page-controls" hidden>
+              <button type="button" id="prev-page" aria-label="上一页">‹</button>
+              <span id="page-count"></span>
+              <button type="button" id="next-page" aria-label="下一页">›</button>
+            </div>
+          </div>
+          <p id="preview-mode" class="preview-mode">正在加载</p>
+          <div id="document-preview" class="document-preview">
+            <div class="sheet loading-sheet" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <section class="evidence" id="evidence" hidden aria-labelledby="evidence-heading">
+            <div><h3 id="evidence-heading">要求依据</h3><span id="evidence-location"></span></div>
+            <p id="evidence-text"></p>
+          </section>
+        </section>
+      </div>
+      <p class="sr-only" id="announcer" aria-live="polite"></p>
+    </main>
+  </div>
+</body>
+</html>
